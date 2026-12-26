@@ -1,0 +1,185 @@
+{
+  "manifestVersion": 2,
+  "id": "island-copilot",
+  "name": "灵动岛 & 声效副驾",
+  "version": "1.0.0",
+  "description": "macOS 顶部 OLED 灵动岛 + 离线 CESP 三套声效副驾：Bot/群组归类、24h 智能待办降噪、宣纸白×深海夜双皮肤联动与动态快捷键秒批。",
+  "author": {
+    "name": "Backtthefuture",
+    "url": "https://github.com/Backtthefuture"
+  },
+  "repository": "https://github.com/Backtthefuture/orca-island-copilot",
+  "homepage": "https://github.com/Backtthefuture/orca-island-copilot",
+  "license": "MIT",
+  "icon": "assets/icon.png",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "Orca Dynamic Island & CESP Sound Copilot in Xuan Paper light and Deep Sea Night OLED themes"
+  },
+  "screenshots": [
+    {
+      "path": "assets/screenshot-light.png",
+      "alt": "Xuan Paper light theme expanded triage workbench with Bot Group grouping and CESP sound bar",
+      "theme": "light"
+    },
+    {
+      "path": "assets/screenshot-dark.png",
+      "alt": "Deep Sea Night OLED dark theme expanded triage workbench with approval toast and audio mixer",
+      "theme": "dark"
+    }
+  ],
+  "engines": {
+    "orca": ">=1.4.300"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/main.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "island-deck",
+        "title": "灵动岛副驾",
+        "icon": "activity",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "island-status",
+        "text": "灵动岛 · 待命",
+        "icon": "activity",
+        "tone": "neutral",
+        "tooltip": "灵动岛 & 声效副驾：点击唤起或收起原生灵动岛",
+        "alignment": "right",
+        "command": "island-copilot.toggleIsland"
+      }
+    ],
+    "commands": [
+      {
+        "id": "island-copilot.toggleIsland",
+        "title": "灵动岛：唤起 / 收起原生灵动岛"
+      },
+      {
+        "id": "island-copilot.toggleMute",
+        "title": "灵动岛：切换声效静音"
+      },
+      {
+        "id": "island-copilot.triggerDemoApproval",
+        "title": "灵动岛：演练秒批审批气泡"
+      }
+    ],
+    "settings": [
+      {
+        "key": "voicePack",
+        "title": "CESP 声效语音包",
+        "description": "选择离线事件语音包：三国军师、魔兽苦工或零人声禅意木鱼。",
+        "type": "string",
+        "default": "sanguo",
+        "enum": [
+          "sanguo",
+          "warcraft",
+          "zen"
+        ],
+        "enumLabels": [
+          "🪭 《三国志》军师包（默认）",
+          "🔨 魔兽苦工致敬包",
+          "🪵 禅意木鱼 & 心流包"
+        ]
+      },
+      {
+        "key": "volume",
+        "title": "声效音量（%）",
+        "description": "控制灵动岛播报与器乐提示音的全局音量。",
+        "type": "integer",
+        "default": 65,
+        "minimum": 0,
+        "maximum": 100
+      },
+      {
+        "key": "cooldownSec",
+        "title": "同类事件防吵闹冷却（秒）",
+        "description": "同一事件类别在冷却时间内不重复播报，避免连续触发吵闹。",
+        "type": "integer",
+        "default": 12,
+        "minimum": 0,
+        "maximum": 120
+      },
+      {
+        "key": "muted",
+        "title": "勿扰静音",
+        "description": "开启后静音所有灵动岛播报与提示音，仍保留视觉动画与审批气泡。",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "rainAmbient",
+        "title": "深夜炉火细雨白噪音",
+        "description": "启用 0KB Web Audio 程序化细雨与炉火环境音，帮助深夜专注心流。",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "screenFollow",
+        "title": "灵动岛屏幕跟随策略",
+        "description": "多显示器环境下决定灵动岛吸附在哪个屏幕顶部。",
+        "type": "string",
+        "default": "orca",
+        "enum": [
+          "orca",
+          "mouse",
+          "primary"
+        ],
+        "enumLabels": [
+          "跟随 Orca 所在屏幕（默认）",
+          "跟随鼠标当前屏幕",
+          "固定主屏幕"
+        ]
+      }
+    ],
+    "events": [
+      {
+        "on": "agent.status.changed"
+      },
+      {
+        "on": "workspace.changed"
+      },
+      {
+        "on": "workspace.created"
+      },
+      {
+        "on": "workspace.removed"
+      }
+    ],
+    "hooks": [
+      {
+        "event": "agent.tool.before",
+        "onError": "pass"
+      },
+      {
+        "event": "agent.tool.after",
+        "onError": "pass"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "terminal:send"
+    },
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "settings:own"
+    }
+  ]
+}

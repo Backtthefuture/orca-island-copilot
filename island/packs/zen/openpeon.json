@@ -1,0 +1,43 @@
+{
+  "cesp_version": "1.0",
+  "name": "zen",
+  "display_name": "禅意木鱼 & 心流包",
+  "icon": "🪵",
+  "version": "1.0.0",
+  "language": "zxx",
+  "description": "零人声纯器乐：温润双声木鱼、528Hz 颂钵清磬、五声音阶风铃与低频柔和脉冲，配 0KB 程序化炉火细雨白噪音。",
+  "categories": {
+    "task.working": {
+      "sounds": [
+        {
+          "file": "task_working.m4a",
+          "label": "木鱼双声（开工）"
+        }
+      ]
+    },
+    "input.required": {
+      "sounds": [
+        {
+          "file": "input_required.m4a",
+          "label": "528Hz 颂钵清磬（等你拍板）"
+        }
+      ]
+    },
+    "task.complete": {
+      "sounds": [
+        {
+          "file": "task_complete.m4a",
+          "label": "五声音阶风铃（完工）"
+        }
+      ]
+    },
+    "task.error": {
+      "sounds": [
+        {
+          "file": "task_error.m4a",
+          "label": "低频柔和脉冲（告警）"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "cesp_version": "1.0",
+  "name": "sanguo",
+  "display_name": "《三国志》军师包",
+  "icon": "🪭",
+  "version": "1.0.0",
+  "language": "zh-CN",
+  "description": "默认包：三国军师人声配古琴泛音、战鼓与青铜编钟。",
+  "categories": {
+    "task.working": {
+      "sounds": [
+        {
+          "file": "task_working.m4a",
+          "label": "主公有令，即刻破阵！"
+        }
+      ]
+    },
+    "input.required": {
+      "sounds": [
+        {
+          "file": "input_required.m4a",
+          "label": "启禀主公，此事还请定夺！"
+        }
+      ]
+    },
+    "task.complete": {
+      "sounds": [
+        {
+          "file": "task_complete.m4a",
+          "label": "主公，此战大捷，编译已成！"
+        }
+      ]
+    },
+    "task.error": {
+      "sounds": [
+        {
+          "file": "task_error.m4a",
+          "label": "粮草告急，速派援军！"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Orca Dynamic Island v2.1</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="stage" class="stage" aria-live="polite">
+    <div id="island-shell" class="island-shell mode-compact state-idle" data-mode="compact" data-theme="dark">
+      <!-- Left 12x12 Concave Notch Ear (+1px overlap prevents Retina seam; fill follows island surface) -->
+      <svg class="notch-ear notch-ear-left" viewBox="0 0 13 12" width="13" height="12" aria-hidden="true">
+        <path d="M0 0 H13 V12 H12 A12 12 0 0 0 0 0 Z" fill="currentColor" />
+      </svg>
+
+      <main id="island-body" class="island-body" role="region" aria-label="Orca 灵动岛">
+        <!-- 1. COMPACT VIEW (30px H, always pure black OLED flush with top menu bar) -->
+        <section id="view-compact" class="view view-compact" aria-label="折叠态势栏">
+          <button id="compact-trigger" class="compact-trigger" type="button" aria-label="展开 Orca 灵动岛" aria-expanded="false">
+            <span id="compact-left" class="compact-wing compact-left">
+              <span id="compact-idle-dot" class="idle-breath-dot" aria-hidden="true"></span>
+              <span id="compact-working-pill" class="compact-metric metric-working" hidden>
+                <span class="eq-bars" aria-hidden="true"><i class="eq-bar b1"></i><i class="eq-bar b2"></i><i class="eq-bar b3"></i><i class="eq-bar b4"></i></span>
+                <span id="compact-working-count" class="mono-num">0</span>
+              </span>
+            </span>
+            <span class="compact-center" aria-hidden="true"><span class="compact-hover-handle"></span></span>
+            <span id="compact-right" class="compact-wing compact-right">
+              <span id="compact-needs-pill" class="compact-metric metric-needs" hidden title="鲜活待决事项">
+                <span class="needs-pulse-dot" aria-hidden="true"></span>
+                <span id="compact-needs-count" class="mono-num">0</span>
+              </span>
+              <span id="compact-done-pill" class="compact-metric metric-done" hidden title="近期未读完工">
+                <svg class="compact-check-svg" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 6.3L4.8 8.9L9.8 3.3" /></svg>
+                <span id="compact-done-count" class="mono-num">0</span>
+              </span>
+              <span id="compact-quota-warn" class="compact-quota-warn" hidden title="模型额度预警">
+                <svg class="micro-ring-svg" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                  <circle class="ring-track" cx="8" cy="8" r="5.5" />
+                  <circle id="compact-quota-arc" class="ring-fill" cx="8" cy="8" r="5.5" />
+                </svg>
+              </span>
+              <span id="compact-muted-glyph" class="compact-micro-glyph" hidden title="已静音" aria-hidden="true">
+                <svg viewBox="0 0 14 14" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.2H4.7L7.5 3V11L4.7 8.8H2.5V5.2Z" /><path d="M9.8 5.2L12.4 8.8M12.4 5.2L9.8 8.8" /></svg>
+              </span>
+            </span>
+          </button>
+        </section>
+
+        <!-- 2. TOAST POP VIEW (~436x98px) -->
+        <section id="view-toast" class="view view-toast" aria-label="快捷拍板气泡" hidden>
+          <div id="toast-card" class="toast-card">
+            <div class="toast-leading">
+              <div id="toast-halo" class="toast-halo"><span id="toast-monogram" class="toast-monogram">O</span></div>
+            </div>
+            <div class="toast-content">
+              <div class="toast-meta-row">
+                <span id="toast-bot" class="toast-bot">Orca</span>
+                <span id="toast-node" class="node-tag" hidden>本机</span>
+                <span id="toast-kind-badge" class="toast-kind-badge" hidden>演练</span>
+              </div>
+              <p id="toast-summary" class="toast-summary">等待确认操作</p>
+            </div>
+            <div class="toast-actions">
+              <button id="btn-toast-approve" class="keycap-btn keycap-primary" type="button" data-action="approveToast">
+                <kbd class="kbd-cap">⌥Y</kbd><span id="toast-approve-label">批准</span>
+              </button>
+              <button id="btn-toast-dismiss" class="keycap-btn keycap-secondary" type="button" data-action="dismissToast">
+                <kbd class="kbd-cap">⌥N</kbd><span id="toast-dismiss-label">稍后</span>
+              </button>
+            </div>
+          </div>
+          <div class="toast-progress-track" aria-hidden="true"><div id="toast-progress-bar" class="toast-progress-bar"></div></div>
+        </section>
+
+        <!-- 3. EXPANDED VIEW (~468x376px, +48px when tuning drawer open; fits inside 520x440 stage) -->
+        <section id="view-expanded" class="view view-expanded" aria-label="就地分诊工作台" hidden>
+          <header class="exp-header">
+            <div class="exp-header-left">
+              <button id="btn-collapse" class="brand-emblem-btn" type="button" title="收起灵动岛" aria-label="收起灵动岛">
+                <span id="header-status-dot" class="header-status-dot"></span>
+                <svg class="orca-mark-svg" viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
+                  <path d="M2.5 10.6C3.4 6.5 6.8 3.6 11.4 3.4C12.3 3.4 13.1 3.7 13.5 4.2C12.2 4.6 11.1 5.5 10.5 6.8C11.9 7.1 13.1 8 13.6 9.2C12.1 9.6 10.6 9.5 9.3 8.9C8.2 10.7 6.3 12 3.8 12.2C3 12.2 2.3 11.5 2.5 10.6Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" />
+                </svg>
+              </button>
+              <div id="usage-strip" class="usage-strip" role="list" aria-label="模型额度"></div>
+              <span id="bridge-badge" class="bridge-badge" hidden></span>
+            </div>
+
+            <div class="exp-header-actions">
+              <button id="btn-theme" class="icon-micro-btn" type="button" data-action="cycleTheme" title="外观：跟随外观（点击切换 深海夜 / 宣纸白）" aria-label="切换展开外观">
+                <svg id="icon-theme-auto" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.2" /><path d="M8 2.8V13.2" /><path d="M8 2.8A5.2 5.2 0 0 1 8 13.2Z" fill="currentColor" opacity="0.28" /></svg>
+                <svg id="icon-theme-dark" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M12.6 10.2A5.2 5.2 0 0 1 5.8 3.4A5.4 5.4 0 1 0 12.6 10.2Z" /></svg>
+                <svg id="icon-theme-light" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><circle cx="8" cy="8" r="2.8" /><path d="M8 2.2V3.6M8 12.4V13.8M2.2 8H3.6M12.4 8H13.8M3.9 3.9L4.9 4.9M11.1 11.1L12.1 12.1M12.1 3.9L11.1 4.9M4.9 11.1L3.9 12.1" /></svg>
+              </button>
+              <button id="btn-demo" class="icon-micro-btn" type="button" data-action="triggerDemo" title="演练秒批气泡" aria-label="演练秒批气泡">
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.2 2L4.2 8.7H8L6.8 14L11.8 7.3H8L9.2 2Z" /></svg>
+              </button>
+              <button id="btn-mute" class="icon-micro-btn" type="button" data-action="toggleMute" title="切换静音" aria-label="切换静音" aria-pressed="false">
+                <svg id="icon-sound-on" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.8 6H5.4L8.6 3.3V12.7L5.4 10H2.8V6Z" /><path d="M11 5.6C11.9 6.3 12.4 7.1 12.4 8C12.4 8.9 11.9 9.7 11 10.4" /><path d="M12.9 3.9C14.2 5 14.8 6.4 14.8 8C14.8 9.6 14.2 11 12.9 12.1" /></svg>
+                <svg id="icon-sound-off" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M2.8 6H5.4L8.6 3.3V12.7L5.4 10H2.8V6Z" /><path d="M10.8 6.1L14.2 9.9M14.2 6.1L10.8 9.9" /></svg>
+              </button>
+              <button id="btn-pin" class="icon-micro-btn" type="button" data-action="togglePin" title="图钉固定展开" aria-label="图钉固定展开" aria-pressed="false">
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.6 2.5L13.5 6.4L12.1 7.8L11.2 7.2L8.4 10L8.8 11.6L7.6 12.8L5.3 10.5L2.6 13.4L5.5 10.7L3.2 8.4L4.4 7.2L6 7.6L8.8 4.8L8.2 3.9L9.6 2.5Z" /></svg>
+              </button>
+            </div>
+          </header>
+
+          <!-- Golden Order: 1. Active Sessions -> 2. Fresh Needs You -> 3. Recent Completed (24h) -> 4. Stale Drawer -->
+          <div id="triage-stream" class="triage-stream">
+            <!-- 1. Active Sessions -->
+            <section id="section-sessions" class="stream-section" hidden>
+              <div class="section-head">
+                <span class="section-title"><span class="section-dot dot-emerald" aria-hidden="true"></span><span>运行中</span></span>
+                <span id="section-sessions-count" class="section-count mono-num">0</span>
+              </div>
+              <div id="sessions-list" class="session-stack"></div>
+            </section>
+
+            <!-- 2. Fresh Needs You -->
+            <section id="section-needs" class="stream-section" hidden>
+              <div class="section-head">
+                <span class="section-title"><span class="section-dot dot-amber" aria-hidden="true"></span><span>鲜活待决</span></span>
+                <span id="section-needs-count" class="section-count mono-num">0</span>
+              </div>
+              <div id="needs-list" class="card-stack"></div>
+            </section>
+
+            <!-- 3. Recent Completed (24h Wins) -->
+            <section id="section-completed" class="stream-section" hidden>
+              <div class="section-head">
+                <span class="section-title">
+                  <svg class="section-check-svg" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 6.3L4.8 8.9L9.8 3.3" /></svg>
+                  <span>近期完成</span>
+                  <span class="section-sub-tag">24h</span>
+                </span>
+                <div class="section-head-right">
+                  <button id="btn-mark-all-seen" class="micro-link-btn" type="button" hidden>全部已阅</button>
+                  <span id="section-completed-count" class="section-count mono-num">0</span>
+                </div>
+              </div>
+              <div id="completed-list" class="completed-stack"></div>
+            </section>
+
+            <!-- Zen Empty State -->
+            <section id="section-empty" class="zen-empty" hidden>
+              <svg class="zen-ring-svg" viewBox="0 0 44 44" width="38" height="38" fill="none" aria-hidden="true">
+                <circle class="zen-outer" cx="22" cy="22" r="18" stroke-width="0.8" />
+                <circle class="zen-mid" cx="22" cy="22" r="11.5" stroke-width="0.8" stroke-dasharray="2 3" />
+                <circle class="zen-core" cx="22" cy="22" r="3.2" />
+              </svg>
+              <div class="zen-title">此刻澄明 · 无待决事项</div>
+              <div class="zen-sub">任务开工、待拍板或完工时，顶栏会以微光静默提醒</div>
+            </section>
+          </div>
+
+          <!-- 4. Bottom Single-Line Collapsible Stale Backlog Drawer (pinned cleanly above sound footer) -->
+          <section id="section-stale" class="stale-drawer-wrap" hidden>
+            <div id="stale-bar-default" class="stale-bar">
+              <button id="btn-stale-toggle" class="stale-toggle-btn" type="button" aria-expanded="false" aria-controls="stale-list">
+                <svg class="stale-chevron-svg" viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2 2.8L7.6 6L4.2 9.2" /></svg>
+                <span id="stale-summary-text">已自动收拢 0 条已翻篇 / 超 24h 历史待办</span>
+              </button>
+              <button id="btn-stale-clean" class="stale-clean-btn" type="button">一键清退</button>
+            </div>
+
+            <div id="stale-bar-confirm" class="stale-confirm-bar" hidden>
+              <button id="btn-stale-batch-done" class="confirm-pill confirm-primary" type="button">同步完结全部 0 条原卡</button>
+              <div class="stale-confirm-right">
+                <button id="btn-stale-batch-ignore" class="confirm-pill confirm-secondary" type="button">仅在灵动岛隐藏</button>
+                <button id="btn-stale-batch-cancel" class="confirm-pill confirm-ghost" type="button">取消</button>
+              </div>
+            </div>
+
+            <div id="stale-progress-bar" class="stale-progress-bar" hidden></div>
+            <div id="stale-list" class="stale-list" hidden></div>
+          </section>
+
+          <footer id="sound-footer" class="sound-footer">
+            <div class="sound-bar-row">
+              <div class="pack-segment" role="radiogroup" aria-label="CESP 声效包">
+                <button class="pack-pill" type="button" role="radio" aria-checked="false" data-pack="strategist" title="三国军师">
+                  <svg class="pack-svg" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 12.8L6.2 9.8" /><path d="M6.2 9.8C5.1 7.6 5.9 4.6 8.3 3.2C10 2.2 12.1 2.4 13.2 3.1C13.8 4.4 13.9 6.6 12.8 8.3C11.4 10.5 8.4 11.1 6.2 9.8Z" /><path d="M6.6 9.4L11.4 4.6" /></svg>
+                  <span>三国军师</span>
+                </button>
+                <button class="pack-pill" type="button" role="radio" aria-checked="false" data-pack="peon" title="魔兽苦工">
+                  <svg class="pack-svg" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13L9.3 6.7" /><path d="M7.2 4.6L11.4 8.8L13.4 6.8L9.2 2.6L7.2 4.6Z" /><path d="M10.4 3.8L12.2 5.6" /></svg>
+                  <span>魔兽苦工</span>
+                </button>
+                <button class="pack-pill" type="button" role="radio" aria-checked="false" data-pack="zen" title="禅意木鱼">
+                  <svg class="pack-svg" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 8.6C2.6 11.4 5 13 8 13C11 13 13.4 11.4 13.4 8.6H2.6Z" /><path d="M5.4 5.9C6.1 5.1 7 4.7 8 4.7C9 4.7 9.9 5.1 10.6 5.9" /><path d="M6.7 3.2C7.1 2.9 7.5 2.7 8 2.7C8.5 2.7 8.9 2.9 9.3 3.2" /></svg>
+                  <span>禅意木鱼</span>
+                </button>
+              </div>
+              <div class="sound-bar-right">
+                <button id="btn-bottom-theme" class="theme-bottom-pill" type="button" data-action="cycleTheme" title="外观：跟随外观（点击切换 宣纸白 / 深海夜）" aria-label="切换灵动岛外观">
+                  <svg id="icon-btheme-auto" class="btheme-svg" viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.2" /><path d="M8 2.8V13.2" /><path d="M8 2.8A5.2 5.2 0 0 1 8 13.2Z" fill="currentColor" opacity="0.28" /></svg>
+                  <svg id="icon-btheme-dark" class="btheme-svg" viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M12.6 10.2A5.2 5.2 0 0 1 5.8 3.4A5.4 5.4 0 1 0 12.6 10.2Z" /></svg>
+                  <svg id="icon-btheme-light" class="btheme-svg" viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><circle cx="8" cy="8" r="2.8" /><path d="M8 2.2V3.6M8 12.4V13.8M2.2 8H3.6M12.4 8H13.8M3.9 3.9L4.9 4.9M11.1 11.1L12.1 12.1M12.1 3.9L11.1 4.9M4.9 11.1L3.9 12.1" /></svg>
+                  <span id="bottom-theme-label">跟随</span>
+                </button>
+                <button id="btn-rain" class="rain-pill" type="button" data-action="toggleRain" aria-pressed="false" title="细雨白噪音">
+                  <svg class="rain-svg" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M4.2 8.2C3.1 8.2 2.4 7.4 2.4 6.4C2.4 5.5 3 4.8 3.9 4.6C4.3 3.4 5.5 2.6 6.9 2.6C8.5 2.6 9.8 3.7 10 5.2C10.2 5.1 10.4 5.1 10.7 5.1C11.9 5.1 12.8 6 12.8 7.1C12.8 7.8 12.4 8.2 11.8 8.2" /><path d="M5 10.3L4.2 12.6M8.1 10.3L7.3 13.2M11.1 10.3L10.3 12.6" /></svg>
+                  <span>细雨</span>
+                </button>
+                <button id="btn-mixer-toggle" class="mixer-chevron-btn" type="button" aria-expanded="false" aria-controls="mixer-drawer" title="展开调音与试听">
+                  <svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.4L7 8.9L10.5 5.4" /></svg>
+                </button>
+              </div>
+            </div>
+
+            <div id="mixer-drawer" class="mixer-drawer" aria-hidden="true">
+              <div class="mixer-drawer-inner">
+                <div class="cue-group" role="group" aria-label="声效试听">
+                  <button class="cue-btn" type="button" data-cue="start">开工</button>
+                  <button class="cue-btn" type="button" data-cue="needs_you">待决</button>
+                  <button class="cue-btn" type="button" data-cue="done">完工</button>
+                  <button class="cue-btn" type="button" data-cue="alert">告警</button>
+                </div>
+                <div class="volume-control">
+                  <svg class="vol-icon" viewBox="0 0 14 14" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.4 5.3H4.5L7.3 3V11L4.5 8.7H2.4V5.3Z" /><path d="M9.6 5.1C10.5 5.9 10.5 8.1 9.6 8.9" /></svg>
+                  <input id="volume-slider" class="volume-slider" type="range" min="0" max="100" step="1" value="72" aria-label="声效音量" />
+                  <span id="volume-value" class="volume-value mono-num">72%</span>
+                </div>
+              </div>
+            </div>
+          </footer>
+        </section>
+      </main>
+
+      <!-- Right 12x12 Concave Notch Ear (+1px overlap prevents Retina seam; fill follows island surface) -->
+      <svg class="notch-ear notch-ear-right" viewBox="0 0 13 12" width="13" height="12" aria-hidden="true">
+        <path d="M0 0 H13 A12 12 0 0 0 1 12 H0 Z" fill="currentColor" />
+      </svg>
+    </div>
+  </div>
+  <script src="rain-audio.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>

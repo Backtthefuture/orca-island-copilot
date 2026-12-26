@@ -1,0 +1,43 @@
+{
+  "cesp_version": "1.0",
+  "name": "warcraft",
+  "display_name": "魔兽苦工致敬包",
+  "icon": "🔨",
+  "version": "1.0.0",
+  "language": "en-US",
+  "description": "经典 RTS 苦工英文人声配铁砧、号角与战鼓拟音。",
+  "categories": {
+    "task.working": {
+      "sounds": [
+        {
+          "file": "task_working.m4a",
+          "label": "Work, work."
+        }
+      ]
+    },
+    "input.required": {
+      "sounds": [
+        {
+          "file": "input_required.m4a",
+          "label": "Something need doing?"
+        }
+      ]
+    },
+    "task.complete": {
+      "sounds": [
+        {
+          "file": "task_complete.m4a",
+          "label": "Job's done!"
+        }
+      ]
+    },
+    "task.error": {
+      "sounds": [
+        {
+          "file": "task_error.m4a",
+          "label": "Me not that kind of orc!"
+        }
+      ]
+    }
+  }
+}
