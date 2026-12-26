@@ -45,6 +45,8 @@ cd island
 open -a "$PWD/dist/Orca灵动岛.app"
 ```
 
+> 运行 `./build.sh` 时会自动调用仓库内纯 Python 标准库脚本（`island/scripts/generate_audio_packs.py`）在本地离线合成三套 CESP 声效包（12 条 `.m4a`）并打包进 `Orca灵动岛.app`，全程零联网下载、零第三方 Python 依赖。
+
 启动后原生灵动岛自动通过本地环回认证桥接（`127.0.0.1`、`0600` 发现文件 + 随机 256-bit Bearer Token）与 Orca 插件毫秒级同步；即便在插件未授权或离线状态下，亦可独立直连运行。
 
 ---
@@ -71,7 +73,7 @@ cd island && ./test.sh
 - **Zero Right-Icon Crowding**: Anchors at the true empty menu-bar gap midpoint on non-notch displays (`≥96pt` right buffer, no persistent status bar icon slot) and centers smoothly on hardware-notch MacBooks.
 - **Bot & Bot Group Triage**: Deduplicates and groups active & 24h completed sessions by **Bot Group → Single Bot → Git Project**, filtering out moved-on and >24h stale items into a collapsible drawer with dual-track resolution (`Done` / `Hide`).
 - **Dual-Theme Sync**: Follows Orca's light (Xuan Paper) and dark (Deep Sea OLED) themes in real time, with one-click switching in both the Island footer and right-sidebar panel.
-- **Offline CESP Audio & Zero-TCC Hotkeys**: Includes 3 offline sound packs (`sanguo`, `warcraft`, `zen`), procedural rain ambient audio, and dynamic `⌥Y` / `⌥N` approval hotkeys registered only while a toast is visible.
+- **Offline CESP Audio & Zero-TCC Hotkeys**: Includes 3 offline sound packs (`sanguo`, `warcraft`, `zen`) synthesized locally offline during `./build.sh` (zero network download), procedural rain ambient audio, and dynamic `⌥Y` / `⌥N` approval hotkeys registered only while a toast is visible.
 - **Cross-Platform Safe**: Gracefully runs as a full Orca sidebar panel + status bar item on non-macOS systems.
 
 ## License

@@ -187,6 +187,27 @@ def render_say(text: str, voice: str, rate: int, out_aiff: Path) -> None:
     subprocess.run(["say", "-v", voice, "-r", str(rate), "-o", str(out_aiff), text], check=True)
 
 
+def read_stereo_wav_floats(wav_path: Path) -> tuple[list[float], list[float]]:
+    with wave.open(str(wav_path), "rb") as wf:
+        ch = wf.getnchannels()
+        n = wf.getnframes()
+        raw = wf.readframes(n)
+    samples = struct.unpack(f"<{n * ch}h", raw)
+    if ch == 1:
+        mono = [s / 32767.0 for s in samples]
+        return mono, list(mono)
+    l = [samples[i * ch] / 32767.0 for i in range(n)]
+    r = [samples[i * ch + 1] / 32767.0 for i in range(n)]
+    return l, r
+
+
+def encode_wav_to_m4a_afconvert(wav_path: Path, out_m4a: Path) -> None:
+    subprocess.run(
+        ["/usr/bin/afconvert", "-f", "m4af", "-d", "aac", "-b", "128000", str(wav_path), str(out_m4a)],
+        check=True,
+    )
+
+
 def master_voice_plus_sfx(
     voice_aiff: Path,
     sfx_wav: Path,
@@ -195,39 +216,67 @@ def master_voice_plus_sfx(
     sfx_gain: float = 0.42,
     voice_delay_ms: int = 160,
 ) -> None:
-    fc = (
-        f"[0:a]aformat=sample_fmts=fltp:sample_rates={SR}:channel_layouts=stereo,"
-        f"{voice_filter},adelay={voice_delay_ms}|{voice_delay_ms}[v];"
-        f"[1:a]aformat=sample_fmts=fltp:sample_rates={SR}:channel_layouts=stereo,"
-        f"volume={sfx_gain}[s];"
-        f"[v][s]amix=inputs=2:duration=longest:normalize=0,"
-        f"loudnorm=I=-16:TP=-1.5:LRA=11[out]"
-    )
+    if shutil.which("ffmpeg"):
+        fc = (
+            f"[0:a]aformat=sample_fmts=fltp:sample_rates={SR}:channel_layouts=stereo,"
+            f"{voice_filter},adelay={voice_delay_ms}|{voice_delay_ms}[v];"
+            f"[1:a]aformat=sample_fmts=fltp:sample_rates={SR}:channel_layouts=stereo,"
+            f"volume={sfx_gain}[s];"
+            f"[v][s]amix=inputs=2:duration=longest:normalize=0,"
+            f"loudnorm=I=-16:TP=-1.5:LRA=11[out]"
+        )
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-i", str(voice_aiff),
+                "-i", str(sfx_wav),
+                "-filter_complex", fc,
+                "-map", "[out]",
+                "-c:a", "aac", "-b:a", "128k", "-ar", str(SR),
+                str(out_m4a),
+            ],
+            check=True,
+        )
+        return
+
+    # Pure-macOS fallback using built-in /usr/bin/afconvert (zero external tools required)
+    voice_wav = voice_aiff.with_suffix(".pcm.wav")
+    mixed_wav = voice_aiff.with_suffix(".mix.wav")
     subprocess.run(
-        [
-            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-            "-i", str(voice_aiff),
-            "-i", str(sfx_wav),
-            "-filter_complex", fc,
-            "-map", "[out]",
-            "-c:a", "aac", "-b:a", "128k", "-ar", str(SR),
-            str(out_m4a),
-        ],
+        ["/usr/bin/afconvert", "-f", "WAVE", "-d", f"LEI16@{SR}", "-c", "2", str(voice_aiff), str(voice_wav)],
         check=True,
     )
+    vl, vr = read_stereo_wav_floats(voice_wav)
+    sl, sr = read_stereo_wav_floats(sfx_wav)
+    delay_samples = int((voice_delay_ms / 1000.0) * SR)
+    total = max(len(sl), delay_samples + len(vl))
+    ml = [0.0] * total
+    mr = [0.0] * total
+    for i in range(len(sl)):
+        ml[i] += sl[i] * sfx_gain
+        mr[i] += sr[i] * sfx_gain
+    for i in range(len(vl)):
+        idx = delay_samples + i
+        ml[idx] += vl[i] * 0.92
+        mr[idx] += vr[i] * 0.92
+    write_wav(mixed_wav, ml, mr)
+    encode_wav_to_m4a_afconvert(mixed_wav, out_m4a)
 
 
 def master_instrumental(sfx_wav: Path, out_m4a: Path, extra_filter: str = "aecho=0.8:0.7:35|70:0.22|0.12") -> None:
-    subprocess.run(
-        [
-            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-            "-i", str(sfx_wav),
-            "-af", f"{extra_filter},loudnorm=I=-17:TP=-1.5:LRA=11",
-            "-c:a", "aac", "-b:a", "128k", "-ar", str(SR),
-            str(out_m4a),
-        ],
-        check=True,
-    )
+    if shutil.which("ffmpeg"):
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-i", str(sfx_wav),
+                "-af", f"{extra_filter},loudnorm=I=-17:TP=-1.5:LRA=11",
+                "-c:a", "aac", "-b:a", "128k", "-ar", str(SR),
+                str(out_m4a),
+            ],
+            check=True,
+        )
+        return
+    encode_wav_to_m4a_afconvert(sfx_wav, out_m4a)
 
 
 def generate_sanguo(tmp: Path) -> dict:

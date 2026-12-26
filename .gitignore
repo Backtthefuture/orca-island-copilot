@@ -1,5 +1,6 @@
 # Build outputs & native app bundle
 island/dist/
+island/packs/*/*.m4a
 dist/
 build/
 

@@ -23,6 +23,18 @@ swiftc \
 "$TMP_BIN"
 
 echo "==> 2. Verifying CESP openpeon.json manifests & offline audio integrity (silent ffprobe/volumedetect)..."
+MISSING_AUDIO=0
+for pack in sanguo warcraft zen; do
+  for clip in task_working input_required task_complete task_error; do
+    if [[ ! -s "$ROOT_DIR/packs/$pack/${clip}.m4a" ]]; then
+      MISSING_AUDIO=1
+    fi
+  done
+done
+if [[ "$MISSING_AUDIO" -eq 1 ]]; then
+  echo "  -> Missing local .m4a clips detected; running offline generator..."
+  python3 "$ROOT_DIR/scripts/generate_audio_packs.py"
+fi
 python3 - "$ROOT_DIR/packs" <<'PY'
 import json, subprocess, sys
 from pathlib import Path
@@ -71,6 +83,11 @@ test -f "$ROOT_DIR/dist/Orca灵动岛.app/Contents/Resources/web/index.html"
 test -f "$ROOT_DIR/dist/Orca灵动岛.app/Contents/Resources/packs/sanguo/openpeon.json"
 test -f "$ROOT_DIR/dist/Orca灵动岛.app/Contents/Resources/packs/warcraft/openpeon.json"
 test -f "$ROOT_DIR/dist/Orca灵动岛.app/Contents/Resources/packs/zen/openpeon.json"
+for pack in sanguo warcraft zen; do
+  for clip in task_working input_required task_complete task_error; do
+    test -s "$ROOT_DIR/dist/Orca灵动岛.app/Contents/Resources/packs/$pack/${clip}.m4a"
+  done
+done
 /usr/bin/codesign --verify --deep --strict "$ROOT_DIR/dist/Orca灵动岛.app"
 
 echo "==> All native checks, CESP audio checks, and build verification PASSED."

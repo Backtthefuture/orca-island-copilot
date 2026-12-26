@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "island-copilot",
   "name": "灵动岛 & 声效副驾",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "macOS 顶部 OLED 灵动岛 + 离线 CESP 三套声效副驾：Bot/群组归类、24h 智能待办降噪、宣纸白×深海夜双皮肤联动与动态快捷键秒批。",
   "author": {
     "name": "Backtthefuture",

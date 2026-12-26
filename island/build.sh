@@ -13,6 +13,21 @@ PACKS_DEST="$RESOURCES_DIR/packs"
 BIN_PATH="$MACOS_DIR/OrcaIslandCopilot"
 
 echo "==> Building $APP_NAME ..."
+
+# 0. Ensure 3 offline CESP audio packs (12 .m4a clips) exist; synthesize locally offline if missing
+MISSING_AUDIO=0
+for pack in sanguo warcraft zen; do
+  for clip in task_working input_required task_complete task_error; do
+    if [[ ! -s "$ROOT_DIR/packs/$pack/${clip}.m4a" ]]; then
+      MISSING_AUDIO=1
+    fi
+  done
+done
+if [[ "$MISSING_AUDIO" -eq 1 ]]; then
+  echo "==> Synthesizing offline CESP audio packs locally (no network required)..."
+  python3 "$ROOT_DIR/scripts/generate_audio_packs.py"
+fi
+
 rm -rf "$APP_DIR"
 mkdir -p "$MACOS_DIR" "$WEB_DEST" "$PACKS_DEST"
 
@@ -40,6 +55,11 @@ cp "$ROOT_DIR/web/styles.css" "$WEB_DEST/styles.css"
 cp "$ROOT_DIR/web/rain-audio.js" "$WEB_DEST/rain-audio.js"
 cp "$ROOT_DIR/web/ui.js" "$WEB_DEST/ui.js"
 cp -R "$ROOT_DIR/packs/"* "$PACKS_DEST/"
+for pack in sanguo warcraft zen; do
+  for clip in task_working input_required task_complete task_error; do
+    test -s "$PACKS_DEST/$pack/${clip}.m4a"
+  done
+done
 
 # 3. Generate native macOS AppIcon.icns (Obsidian Gold Dynamic Island Waveform)
 if command -v iconutil >/dev/null 2>&1; then
