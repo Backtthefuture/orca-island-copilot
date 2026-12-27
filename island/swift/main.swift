@@ -153,11 +153,10 @@ final class IslandAppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageH
     }
 
     private func currentEffectiveTheme() -> String {
-        let hostTheme = bridgeHostTheme ?? collector.readOrcaActiveThemeFromDisk()
         return resolveEffectiveTheme(
             themePref: themePref,
             systemIsDark: isSystemDarkAppearance(),
-            hostTheme: hostTheme
+            hostTheme: bridgeHostTheme
         )
     }
 
@@ -1386,7 +1385,7 @@ final class IslandAppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageH
             hitRect: IslandHitRect(activeHitRect),
             anchorOffsetX: Double(currentAnchorOffsetX),
             themePref: themePref,
-            hostTheme: bridgeHostTheme ?? collector.readOrcaActiveThemeFromDisk(),
+            hostTheme: bridgeHostTheme,
             effectiveTheme: currentEffectiveTheme(),
             workingCount: workingCount,
             needsYouCount: lastCollected.needsYouCount,
@@ -1472,7 +1471,7 @@ final class IslandAppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageH
             "pinned": pinned,
             "hasNotch": hasNotch,
             "themePref": themePref,
-            "hostTheme": bridgeHostTheme ?? collector.readOrcaActiveThemeFromDisk() ?? "",
+            "hostTheme": bridgeHostTheme ?? "",
             "effectiveTheme": currentEffectiveTheme(),
             "ignoresMouseEvents": panel.ignoresMouseEvents,
             "screenId": currentScreenId,
@@ -1513,8 +1512,10 @@ final class IslandAppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageH
         }
         let dir = kRuntimeStatusURL.deletingLastPathComponent()
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
         if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]) {
             try? data.write(to: kRuntimeStatusURL, options: .atomic)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: kRuntimeStatusURL.path)
         }
     }
 

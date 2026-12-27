@@ -3,7 +3,7 @@
 
 import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { access, chmod, mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { access, chmod, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
@@ -1667,51 +1667,3 @@ export function isRemoteHostTag(host: string | null | undefined): boolean {
   return !isLocalHostTag(host)
 }
 
-export async function readOrcaActiveThemeFromDisk(
-  profileDir = currentOrcaProfileDir()
-): Promise<HostThemeMode | null> {
-  try {
-    const ldbDir = join(profileDir, 'Local Storage', 'leveldb')
-    const entries = await readdir(ldbDir)
-    const candidates: Array<{ path: string; mtimeMs: number; isLog: boolean }> = []
-    for (const name of entries) {
-      if (!name.endsWith('.log') && !name.endsWith('.ldb')) continue
-      const full = join(ldbDir, name)
-      try {
-        const st = await stat(full) as { isFile(): boolean; size?: number; mtimeMs?: number }
-        const size = typeof st.size === 'number' ? st.size : 1
-        const mtimeMs = typeof st.mtimeMs === 'number' ? st.mtimeMs : 0
-        if (st.isFile() && size > 0 && size <= 8 * 1024 * 1024) {
-          candidates.push({ path: full, mtimeMs, isLog: name.endsWith('.log') })
-        }
-      } catch {
-        // ignore transient leveldb compaction files
-      }
-    }
-    // Check newest WAL (.log) first, then newest .ldb tables
-    candidates.sort((a, b) => (a.isLog !== b.isLog ? (a.isLog ? -1 : 1) : b.mtimeMs - a.mtimeMs))
-
-    for (const file of candidates.slice(0, 6)) {
-      let text: string
-      try {
-        text = await readFile(file.path, 'utf8')
-      } catch {
-        continue
-      }
-      // Look for the LAST occurrence in WAL/table of pluginAppTheme or aura-themes base
-      const matches = Array.from(text.matchAll(/"base"\s*:\s*"(light|dark)"/g))
-      if (matches.length > 0) {
-        const last = matches[matches.length - 1]
-        if (last[1] === 'light' || last[1] === 'dark') return last[1]
-      }
-      const lastXuan = text.lastIndexOf('aura-themes/xuan')
-      const lastDeep = text.lastIndexOf('aura-themes/deep-sea')
-      if (lastXuan >= 0 || lastDeep >= 0) {
-        return lastDeep > lastXuan ? 'dark' : 'light'
-      }
-    }
-    return null
-  } catch {
-    return null
-  }
-}

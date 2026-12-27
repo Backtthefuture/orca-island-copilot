@@ -51,6 +51,28 @@ open -a "$PWD/dist/Orca灵动岛.app"
 
 ---
 
+## 本地数据与权限说明
+
+本插件坚持**零外部网络请求**与**严格本机运行**：
+
+1. **本机只读访问的 Orca 文件**（严格仅本机只读、绝不上传至任何外部服务器；待 Orca 官方 Host API 覆盖 Bot 事项 / 群组 / 额度后将迁移至官方接口）：
+   - 通过 `sqlite3 -readonly` 只读查询 Orca 私有 profile 目录（默认 `~/Library/Application Support/orca/`）下的 `orchestration.db`（`bot_groups` 表，若存在亦回退检查 `~/.orca/orchestration.db`）与 `bot-items.sqlite`（`items`、`item_events` 表）；
+   - 只读读取 Orca 私有 profile 目录下的 `orca-usage-readings.json`（模型配额读数）；macOS 原生伴侣在独立直连回退模式下另只读 `orca-stats.json`（累计会话数）；
+   - 只读读取 `~/.orca/bots/*/bot.json` 中的 `id`、`name` 字段以解析 Bot 显示名称；
+   - **不扫描** Chromium / Electron 原始 `Local Storage/leveldb` 磁盘文件：外观同步仅通过官方 `env.theme?.colorScheme` 上报并缓存在 `orca.storage`（未打开面板冷启动时回退至缓存或 macOS 系统外观）。
+2. **通过 `execFile` / `Process` 调用的本机 `orca` CLI 命令**（全程无 shell 拼接）：
+   - 只读查询与跳转：`orca bot list`、`orca bot chats`、`orca bot chats open`、`orca worktree ps`（原生伴侣独立回退模式下另含 `orca environment list`）；
+   - 状态变更（**仅在用户主动点击「✓ 完结」或确认「一键清退 · 完结」时触发**）：`orca bot item done`（若事项关联活跃资源导致首次关闭被拒，自动附带 `--force` 重试一次）；
+   - macOS 辅助进程调用：`/bin/ps`（定位当前宿主 `Orca.app` 进程与路径）及 `/usr/bin/open -a`（按需唤起/前置原生灵动岛伴侣）。
+3. **`~/Library/Application Support/OrcaIsland/` 下的本地状态文件**（目录权限 `0700`）：
+   - `bridge.json`（`0600`）：回环 `127.0.0.1` 桥接端口、随机 256-bit Bearer Token 与宿主 Orca PID/路径；
+   - `triage-state.json`（`0600`）：仅本地隐藏的 `Needs you` 事项 UID 列表与 `lastSeenCompletedAt` 已阅水位线；
+   - `runtime-status.json`（`0600`，由原生 `Orca灵动岛.app` 写入）：灵动岛当前几何坐标、皮肤状态与运行诊断摘要；
+   - `custom-packs/`（可选目录，仅在用户主动导入本地自定义 CESP 语音包时创建）；
+   - 原生伴侣偏好（语音包、音量、静音、细雨、跟屏策略与外观偏好）存放于 macOS `UserDefaults`（`com.local.orca-island-copilot`）；插件 Worker 的近期事件、分诊镜像、`themePref` 与最近一次 `env.theme?.colorScheme` 缓存存放于官方 `orca.storage`。
+
+---
+
 ## 本地开发与验证
 
 ```bash
@@ -75,6 +97,26 @@ cd island && ./test.sh
 - **Dual-Theme Sync**: Follows Orca's light (Xuan Paper) and dark (Deep Sea OLED) themes in real time, with one-click switching in both the Island footer and right-sidebar panel.
 - **Offline CESP Audio & Zero-TCC Hotkeys**: Includes 3 offline sound packs (`sanguo`, `warcraft`, `zen`) synthesized locally offline during `./build.sh` (zero network download), procedural rain ambient audio, and dynamic `⌥Y` / `⌥N` approval hotkeys registered only while a toast is visible.
 - **Cross-Platform Safe**: Gracefully runs as a full Orca sidebar panel + status bar item on non-macOS systems.
+
+### Local Data & Privacy
+
+This plugin makes **zero external network requests** and operates strictly on your local machine:
+
+- **Read-only local Orca files** (strictly local, read-only, never uploaded; temporary until official Host APIs cover bot items, bot groups, and usage meters):
+  - Queries Orca's private profile directory (`~/Library/Application Support/orca/`) via `sqlite3 -readonly` on `orchestration.db` (`bot_groups` table, with `~/.orca/orchestration.db` fallback) and `bot-items.sqlite` (`items` and `item_events` tables).
+  - Reads `orca-usage-readings.json` (and `orca-stats.json` in the macOS native companion's standalone fallback mode) read-only from Orca's profile directory.
+  - Reads `id` and `name` fields from `~/.orca/bots/*/bot.json` to resolve Bot display names.
+  - **No raw Chromium/Electron `Local Storage/leveldb` disk reads**: theme sync uses the official `env.theme?.colorScheme` API, caching the last reported scheme in `orca.storage` (falling back to macOS system appearance on first cold start).
+- **Local `orca` CLI commands** (invoked strictly via `execFile` / `Process` without shell interpolation):
+  - Read & navigation: `orca bot list`, `orca bot chats`, `orca bot chats open`, `orca worktree ps` (plus `orca environment list` in native companion standalone fallback mode).
+  - User-initiated resolution only: `orca bot item done` (with an automatic `--force` retry if linked active resources block close) is invoked **only** when the user explicitly clicks Done or confirms batch-resolve.
+  - On macOS, `/bin/ps` is used to locate the host `Orca.app` process/bundle and `/usr/bin/open -a` launches or activates the companion app.
+- **Local state files under `~/Library/Application Support/OrcaIsland/`** (directory mode `0700`):
+  - `bridge.json` (`0600`): loopback `127.0.0.1` bridge port, random 256-bit Bearer token, and host Orca PID/app path.
+  - `triage-state.json` (`0600`): locally hidden `Needs you` UIDs and `lastSeenCompletedAt` read cursor.
+  - `runtime-status.json` (`0600`, written by native macOS `Orca灵动岛.app`): live window geometry, theme state, and health diagnostics.
+  - `custom-packs/` (optional, created only when the user imports a local custom CESP sound pack).
+  - Native companion UI preferences live in macOS `UserDefaults` (`com.local.orca-island-copilot`); plugin worker state (recent events, triage mirror, `themePref`, and cached `hostTheme`) lives in official `orca.storage`.
 
 ## License
 

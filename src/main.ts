@@ -39,7 +39,6 @@ import {
   readLocalNeedsYouSummary,
   readLocalRecentDoneItems,
   readLocalUsageRings,
-  readOrcaActiveThemeFromDisk,
   readTriageStateFile,
   resolveSessionEntity,
   resolveWorkspaceForJump,
@@ -78,6 +77,7 @@ const STATUS_BAR_ID = 'island-status'
 const STORAGE_HISTORY_KEY = 'island.recentEvents'
 const STORAGE_TRIAGE_KEY = 'island.triageState'
 const STORAGE_THEME_PREF_KEY = 'island.themePref'
+const STORAGE_HOST_THEME_KEY = 'island.hostTheme'
 const ISLAND_APP_NAME = 'Orca灵动岛.app'
 const ISLAND_BIN_NAME = 'OrcaIslandCopilot'
 const BOT_CHATS_CACHE_TTL_MS = 45_000
@@ -97,7 +97,6 @@ export interface WorkerDeps {
   readBotGroups?: () => Promise<BotGroupInfo[]>
   readBotNames?: () => Promise<Map<string, string>>
   readUsageRings: () => Promise<UsageRingMetric[]>
-  readHostThemeFromDisk?: () => Promise<HostThemeMode | null>
   findIslandApp: () => Promise<string | null>
   launchIslandApp: (appPath: string, args: string[]) => Promise<IslandActionOutput>
   runOrcaCli: OrcaCliRunner
@@ -182,7 +181,6 @@ const DEFAULT_DEPS: WorkerDeps = {
     ? () => readLocalBotNames()
     : () => Promise.resolve(new Map<string, string>()),
   readUsageRings: () => (isProductionWorkerHost() ? readLocalUsageRings() : Promise.resolve([])),
-  readHostThemeFromDisk: () => (isProductionWorkerHost() ? readOrcaActiveThemeFromDisk() : Promise.resolve(null)),
   findIslandApp: defaultFindIslandApp,
   launchIslandApp: defaultLaunchIslandApp,
   runOrcaCli: defaultRunOrcaCli,
@@ -204,8 +202,9 @@ export function activateWithDeps(orca: OrcaWorkerApi, overrides?: Partial<Worker
   let settings: IslandSettings = { ...DEFAULT_SETTINGS }
   let triageState: IslandTriageState = { ...DEFAULT_TRIAGE_STATE }
   let themePref: IslandThemePref = 'auto'
+  let themePrefExplicitlySet = false
   let liveHostTheme: HostThemeMode | null = null
-  let diskHostTheme: HostThemeMode | null = null
+  let cachedHostTheme: HostThemeMode | null = null
   let bridge: IslandBridgeHandle | null = null
   let islandConnected = false
   let islandPinned = false
@@ -234,8 +233,27 @@ export function activateWithDeps(orca: OrcaWorkerApi, overrides?: Partial<Worker
   const workspaceNames = new Map<string, string>()
 
   function currentHostTheme(): HostThemeMode | null {
-    return liveHostTheme ?? diskHostTheme
+    return liveHostTheme ?? cachedHostTheme
   }
+
+  const storageHydrationPromise: Promise<void> = (async () => {
+    try {
+      const saved = await orca.storage.get(STORAGE_HISTORY_KEY)
+      if (Array.isArray(saved)) {
+        recentEvents = (saved as unknown as ActivityEventItem[]).slice(0, 24)
+      }
+      const savedThemePref = await orca.storage.get(STORAGE_THEME_PREF_KEY)
+      if (typeof savedThemePref === 'string' && !themePrefExplicitlySet) {
+        themePref = normalizeThemePref(savedThemePref)
+      }
+      const savedHostTheme = await orca.storage.get(STORAGE_HOST_THEME_KEY)
+      if ((savedHostTheme === 'light' || savedHostTheme === 'dark') && liveHostTheme === null) {
+        cachedHostTheme = savedHostTheme
+      }
+    } catch {
+      // Ignore empty storage.
+    }
+  })()
 
   const botChatsCache = new Map<string, { fetchedAt: number; map: Map<string, number> }>()
   let worktreeDoneCache: { fetchedAt: number; items: RecentCompletedItem[] } | null = null
@@ -496,7 +514,8 @@ export function activateWithDeps(orca: OrcaWorkerApi, overrides?: Partial<Worker
       deps.readRecentDoneItems ? deps.readRecentDoneItems(activeIds).catch(() => []) : Promise.resolve([])
     )
 
-    const [wsRes, ctxRes, agentsRes, localNeedsSummary, doneItems, wtDoneItems, localRings, foundApp, diskTheme, loadedGroups, loadedBotNames] = await Promise.all([
+    await storageHydrationPromise
+    const [wsRes, ctxRes, agentsRes, localNeedsSummary, doneItems, wtDoneItems, localRings, foundApp, loadedGroups, loadedBotNames] = await Promise.all([
       orca.host.call('workspace.list', { includeStatus: true }).catch(() => null),
       orca.host.call('workspace.readContext').catch(() => null),
       orca.host.call('agents.list').catch(() => null),
@@ -505,13 +524,11 @@ export function activateWithDeps(orca: OrcaWorkerApi, overrides?: Partial<Worker
       fetchWorktreeDoneWithCache(),
       deps.readUsageRings().catch(() => [] as UsageRingMetric[]),
       deps.findIslandApp().catch(() => null),
-      deps.readHostThemeFromDisk ? deps.readHostThemeFromDisk().catch(() => null) : Promise.resolve(null),
       deps.readBotGroups ? deps.readBotGroups().catch(() => [] as BotGroupInfo[]) : Promise.resolve([] as BotGroupInfo[]),
       deps.readBotNames ? deps.readBotNames().catch(() => new Map<string, string>()) : Promise.resolve(new Map<string, string>())
     ])
 
     islandAppPath = foundApp
-    if (diskTheme) diskHostTheme = diskTheme
     botGroups = loadedGroups
     knownBotNames = new Set(loadedBotNames.values())
     rawNeedsYou = localNeedsSummary.items
@@ -610,6 +627,7 @@ export function activateWithDeps(orca: OrcaWorkerApi, overrides?: Partial<Worker
     message: string
   }> {
     const normalized = normalizeThemePref(nextRaw)
+    themePrefExplicitlySet = true
     themePref = normalized
     await orca.storage.set(STORAGE_THEME_PREF_KEY, normalized).catch(() => {})
     const hostTheme = currentHostTheme()
@@ -619,11 +637,13 @@ export function activateWithDeps(orca: OrcaWorkerApi, overrides?: Partial<Worker
     return { ok: true, themePref: normalized, hostTheme, message: `灵动岛外观已切为：${label}` }
   }
 
-  function handleReportHostTheme(colorScheme: HostThemeMode): { ok: boolean; hostTheme: HostThemeMode } {
+  async function handleReportHostTheme(colorScheme: HostThemeMode): Promise<{ ok: boolean; hostTheme: HostThemeMode }> {
     const next: HostThemeMode = colorScheme === 'dark' ? 'dark' : 'light'
-    const changed = liveHostTheme !== next
+    const prevEffective = currentHostTheme()
     liveHostTheme = next
-    if (changed) {
+    cachedHostTheme = next
+    await orca.storage.set(STORAGE_HOST_THEME_KEY, next).catch(() => {})
+    if (prevEffective !== next) {
       bridge?.broadcast('theme', { themePref, hostTheme: next, at: deps.now() })
       broadcastSnapshot()
     }
@@ -1064,6 +1084,7 @@ export function activateWithDeps(orca: OrcaWorkerApi, overrides?: Partial<Worker
   // ---- Panel RPC handlers ----
   disposables.push(
     orca.panels.handle('island.snapshot', async (input) => {
+      await storageHydrationPromise
       if (input?.refresh) return refreshState()
       return buildSnapshot()
     }),
@@ -1127,19 +1148,7 @@ export function activateWithDeps(orca: OrcaWorkerApi, overrides?: Partial<Worker
 
   // ---- Startup hydration & localhost bridge ----
   void (async () => {
-    try {
-      const saved = await orca.storage.get(STORAGE_HISTORY_KEY)
-      if (Array.isArray(saved)) {
-        recentEvents = (saved as unknown as ActivityEventItem[]).slice(0, 24)
-      }
-      const savedThemePref = await orca.storage.get(STORAGE_THEME_PREF_KEY)
-      if (typeof savedThemePref === 'string') {
-        themePref = normalizeThemePref(savedThemePref)
-      }
-    } catch {
-      // Ignore empty storage.
-    }
-
+    await storageHydrationPromise
     await syncTriageStateFromDiskAndStorage()
 
     if (deps.enableBridge) {

@@ -33,6 +33,7 @@ import {
   type RawNeedsYouRow,
   type WorkspaceCandidate
 } from './data'
+import * as dataModule from './data'
 import * as workerModule from './main'
 import type { NeedsYouItem, RecentCompletedItem } from './protocol'
 import { normalizeVoicePack, SoundThrottle } from './sound-packs'
@@ -755,6 +756,82 @@ describe('island-copilot v2.1 worker, smart staleness, 24h wins, dual-track reso
       assert.equal(appliedThemePref, 'dark')
     } finally {
       await bridge.close()
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('persists hostTheme from env.theme via orca.storage for cold starts without raw disk theme scans', async () => {
+    assert.equal('readOrcaActiveThemeFromDisk' in dataModule, false)
+
+    const dir = await mkdtemp(join(tmpdir(), 'island-host-theme-storage-'))
+    const triageFile = join(dir, 'triage-state.json')
+    const sharedStore = new Map<string, unknown>()
+    const makeDeps = () => ({
+      enableBridge: false,
+      enablePolling: false,
+      triageStateFile: triageFile,
+      readNeedsYouSummary: async () => ({ totalCount: 0, items: [], maxCreatedByChat: new Map<string, number>() }),
+      readBotChatsLastActivity: async () => new Map<string, number>(),
+      readRecentDoneItems: async () => [],
+      readWorktreeDoneSessions: async () => [],
+      readBotGroups: async () => [],
+      readBotNames: async () => new Map<string, string>(),
+      readUsageRings: async () => [],
+      findIslandApp: async () => null
+    })
+    const withSharedStorage = (orca: import('orca/worker').OrcaWorkerApi): import('orca/worker').OrcaWorkerApi => ({
+      ...orca,
+      storage: {
+        ...orca.storage,
+        get: async (key: string) => (sharedStore.has(key) ? (sharedStore.get(key) as import('orca/worker').JsonValue) : null),
+        set: async (key: string, value: import('orca/worker').JsonValue) => {
+          sharedStore.set(key, value)
+        }
+      }
+    })
+
+    const host = mockHost()
+    const worker1 = await mountWorker(
+      {
+        default: (orca) => workerModule.activateWithDeps(withSharedStorage(orca), makeDeps()),
+        deactivate: workerModule.deactivate
+      },
+      { host }
+    )
+    try {
+      const initialSnap = await worker1.request('island.snapshot', { refresh: false })
+      assert.equal(initialSnap.hostTheme, null)
+
+      const rep = await worker1.request('island.reportHostTheme', { colorScheme: 'dark' })
+      assert.equal(rep.ok, true)
+      assert.equal(rep.hostTheme, 'dark')
+      assert.equal(sharedStore.get('island.hostTheme'), 'dark')
+
+      const snapAfterReport = await worker1.request('island.snapshot', { refresh: false })
+      assert.equal(snapAfterReport.hostTheme, 'dark')
+    } finally {
+      await worker1.deactivate()
+    }
+
+    // Cold-start second worker before panel reports env.theme -> hydrates 'dark' from orca.storage
+    const worker2 = await mountWorker(
+      {
+        default: (orca) => workerModule.activateWithDeps(withSharedStorage(orca), makeDeps()),
+        deactivate: workerModule.deactivate
+      },
+      { host }
+    )
+    try {
+      const coldSnap = await worker2.request('island.snapshot', { refresh: false })
+      assert.equal(coldSnap.hostTheme, 'dark')
+
+      // Live env.theme update overrides cached theme and updates orca.storage
+      await worker2.request('island.reportHostTheme', { colorScheme: 'light' })
+      const updatedSnap = await worker2.request('island.snapshot', { refresh: false })
+      assert.equal(updatedSnap.hostTheme, 'light')
+      assert.equal(sharedStore.get('island.hostTheme'), 'light')
+    } finally {
+      await worker2.deactivate()
       await rm(dir, { recursive: true, force: true })
     }
   })

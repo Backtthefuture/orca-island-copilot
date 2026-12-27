@@ -2613,49 +2613,6 @@ final class DualEngineCollector: NSObject, URLSessionDataDelegate {
         }
     }
 
-    func readOrcaActiveThemeFromDisk() -> String? {
-        let ldbDir = orcaProfileDir.appendingPathComponent("Local Storage/leveldb", isDirectory: true)
-        guard let urls = try? FileManager.default.contentsOfDirectory(
-            at: ldbDir,
-            includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey],
-            options: [.skipsHiddenFiles]
-        ) else { return nil }
-
-        let candidates = urls.filter { u in
-            let ext = u.pathExtension.lowercased()
-            return ext == "log" || ext == "ldb"
-        }.sorted { a, b in
-            let aLog = a.pathExtension.lowercased() == "log"
-            let bLog = b.pathExtension.lowercased() == "log"
-            if aLog != bLog { return aLog }
-            let ad = (try? a.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-            let bd = (try? b.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-            return ad > bd
-        }
-
-        let baseRegex = try? NSRegularExpression(pattern: #""base"\s*:\s*"(light|dark)""#, options: [])
-        for file in candidates.prefix(6) {
-            guard let data = try? Data(contentsOf: file), data.count <= 8 * 1024 * 1024,
-                  let text = String(data: data, encoding: .isoLatin1) else { continue }
-            if let baseRegex {
-                let matches = baseRegex.matches(in: text, options: [], range: NSRange(text.startIndex..<text.endIndex, in: text))
-                if let last = matches.last, let r = Range(last.range(at: 1), in: text) {
-                    return String(text[r])
-                }
-            }
-            let xuanRange = text.range(of: "aura-themes/xuan", options: .backwards)
-            let deepRange = text.range(of: "aura-themes/deep-sea", options: .backwards)
-            if let x = xuanRange, let d = deepRange {
-                return d.lowerBound > x.lowerBound ? "dark" : "light"
-            } else if deepRange != nil {
-                return "dark"
-            } else if xuanRange != nil {
-                return "light"
-            }
-        }
-        return nil
-    }
-
     func syncThemePrefToBridge(_ pref: String) {
         postBridgeAction(method: "theme.setPref", params: ["themePref": normalizeThemePref(pref)])
     }

@@ -443,8 +443,9 @@ struct IslandTestRunner {
                "completeBotItemViaCli falls back to --force --reason only when primary close fails")
 
         // Skin linkage (auto / dark / light + hostTheme priority + anti-bounce guard)
-        expect(resolveEffectiveTheme(themePref: "auto", systemIsDark: false) == "light", "auto theme follows light system -> 宣纸白")
-        expect(resolveEffectiveTheme(themePref: "auto", systemIsDark: true) == "dark", "auto theme follows dark system -> 深海夜 OLED")
+        expect(resolveEffectiveTheme(themePref: "auto", systemIsDark: false, hostTheme: nil) == "light", "auto theme cold start (nil hostTheme) falls back to light macOS system appearance")
+        expect(resolveEffectiveTheme(themePref: "auto", systemIsDark: true, hostTheme: nil) == "dark", "auto theme cold start (nil hostTheme) falls back to dark macOS system appearance")
+        expect(resolveEffectiveTheme(themePref: "auto", systemIsDark: false, hostTheme: "") == "light", "auto theme empty hostTheme falls back to macOS system appearance")
         expect(resolveEffectiveTheme(themePref: "auto", systemIsDark: false, hostTheme: "dark") == "dark", "auto theme prioritizes Orca hostTheme=dark even on light macOS")
         expect(resolveEffectiveTheme(themePref: "auto", systemIsDark: true, hostTheme: "light") == "light", "auto theme prioritizes Orca hostTheme=light even on dark macOS")
         expect(resolveEffectiveTheme(themePref: "dark", systemIsDark: false, hostTheme: "light") == "dark", "manual dark overrides light hostTheme & system")
